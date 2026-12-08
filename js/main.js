@@ -17,10 +17,12 @@ import { trainAndExplain } from './model.js';
 import { ImpactScene } from './scenes/impact.js';
 import { SurfaceScene } from './scenes/surface.js';
 import { PredictionsScene } from './scenes/predictions.js';
+import { FactoryScene } from './scenes/factory.js';
 import { rampCss } from './scenes/common.js';
 
 const VIRTUAL_DISPLAY_HEIGHT = 0.12;
 const OCEAN_F = FEATURES.findIndex((f) => f.key === 'Ocean');
+const INSIGHTS = ['factory', 'impact', 'surface', 'predictions'];
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('stage');
@@ -74,7 +76,7 @@ let data = null, result = null;
 const scenes = {};          // built lazily: impact, surface, predictions
 let current = null, currentName = null, pendingName = null, switchT = 1;
 const st = {
-  insight: ['impact', 'surface', 'predictions'].includes(params.get('insight')) ? params.get('insight') : 'impact',
+  insight: INSIGHTS.includes(params.get('insight')) ? params.get('insight') : 'factory',
   pdX: FEATURES.findIndex((f) => f.key === (params.get('x') || 'MedInc')),
   pdY: FEATURES.findIndex((f) => f.key === (params.get('y') || 'Latitude')),
   colorF: 0,
@@ -111,6 +113,7 @@ function pick(ndc) {
 
 // ---- scenes ----------------------------------------------------------------------------------
 function build(name) {
+  if (name === 'factory') return new FactoryScene(THREE, result, data);
   if (name === 'impact') return new ImpactScene(THREE, result, FEATURES);
   if (name === 'surface') return new SurfaceScene(THREE, result.partialDependence(st.pdX, st.pdY), FEATURES);
   return new PredictionsScene(THREE, result, data, FEATURES, st.colorF);
@@ -121,7 +124,7 @@ function getScene(name) {
 }
 function showInsight(name) {
   st.insight = name;
-  for (const n of ['impact', 'surface', 'predictions']) $('t-' + n).setAttribute('aria-pressed', String(n === name));
+  for (const n of INSIGHTS) $('t-' + n).setAttribute('aria-pressed', String(n === name));
   for (const b of document.querySelectorAll('#fill-bar [data-insight]')) b.setAttribute('aria-pressed', String(b.dataset.insight === name));
   $('ctl-surface').hidden = name !== 'surface';
   $('ctl-predictions').hidden = name !== 'predictions';
@@ -162,7 +165,12 @@ function renderModelStats() {
 function renderInsightText() {
   const el = $('insight');
   const name = st.insight;
-  if (name === 'impact') {
+  if (name === 'factory') {
+    $('insight-h').textContent = 'The AI factory, end to end';
+    el.innerHTML = `<p>An enterprise AI factory keeps the whole pipeline on infrastructure you control: <b>your data</b>, <b>your compute</b>, a <b>governed model</b>, and decisions people can check.</p>
+      <p>This page is that pipeline in miniature. The data loads and the model trains <b>on this device</b>; nothing is sent anywhere. The last layer is the display: a 3D screen that shows people <i>why</i> the AI decided what it did.</p>
+      <p class="muted">Tap a layer, or use the tabs, to open what it shows.</p>`;
+  } else if (name === 'impact') {
     $('insight-h').textContent = 'Feature Impact';
     const t = result.impact.slice(0, 3).map((i) => FEATURES[i.f].name.toLowerCase());
     el.innerHTML = `<p>Each feature is shuffled on the holdout, one at a time, and the bar shows how much the error grows. The top feature is 100%.</p>
@@ -218,7 +226,7 @@ function select(i) {
 }
 
 // ---- controls ----------------------------------------------------------------------------------
-for (const n of ['impact', 'surface', 'predictions']) $('t-' + n).onclick = () => showInsight(n);
+for (const n of INSIGHTS) $('t-' + n).onclick = () => showInsight(n);
 for (const [id, key] of [['pd-x', 'pdX'], ['pd-y', 'pdY']]) {
   FEATURES.forEach((f, i) => $(id).add(new Option(f.name, i)));
   $(id).onchange = (e) => {
@@ -243,9 +251,7 @@ for (const b of document.querySelectorAll('#fill-bar [data-insight]')) b.onclick
 if (params.has('fill')) setFill(true);
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('select, input')) return;
-  if (e.key === '1') showInsight('impact');
-  else if (e.key === '2') showInsight('surface');
-  else if (e.key === '3') showInsight('predictions');
+  if (e.key >= '1' && e.key <= '4') showInsight(INSIGHTS[+e.key - 1]);
   else if (e.key === 'f' || e.key === 'F') setFill(!document.body.classList.contains('fill'));
   else if (e.key === 's' || e.key === 'S') setSway(!st.sway);
   else if (e.key === 'Escape') { if (document.body.classList.contains('fill')) setFill(false); else select(-1); }
@@ -287,6 +293,7 @@ function endPointer(e) {
   if (e.pointerType !== 'mouse') hoverNdc = ndc;   // a tap is a sticky hover
   const hit = pick(ndc);
   if (currentName === 'predictions') select(hit && hit.instanceId != null ? hit.instanceId : -1);
+  else if (currentName === 'factory' && hit?.object.userData.goto) showInsight(hit.object.userData.goto);
 }
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); pinch0 = 0; if (!pointers.size) canvas.classList.remove('dragging'); });
@@ -322,6 +329,7 @@ addEventListener('deviceorientation', (e) => {
 function hoverText(hit) {
   if (!hit) return null;
   const o = hit.object;
+  if (o.userData.kind === 'layer') return `${o.userData.name}: ${o.userData.sub} · tap to open`;
   if (o.userData.kind === 'impact') {
     const u = o.userData, f = FEATURES[u.f];
     return `#${u.rank} ${f.name}: ${Math.round(u.norm * 100)}% impact · shuffling it adds ${fmtValue(u.rmseIncrease)} RMSE`;

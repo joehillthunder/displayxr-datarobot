@@ -20,6 +20,10 @@ panel-verified. Read that repo's CLAUDE.md for the reasoning behind each Display
   the model didn't produce. If you change the model, report the new R²/RMSE from the console line
   `[datarobot] model …`.
 - Values are 1990 dollars, capped at $500k by the census. Say so wherever it matters.
+- **AI Factory framing, no vendor names.** The opening stack (`js/scenes/factory.js`) echoes the
+  enterprise AI factory approach in generic words. The user chose this on 2026-12-07: no Dell,
+  NVIDIA or other vendor product names or logos on the page. Its numbers must stay live, read
+  from `result.metrics` and `data`.
 
 ## DisplayXR rules (don't break these)
 

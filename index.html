@@ -112,6 +112,7 @@
 </head>
 <body>
 <div id="fill-bar" data-inline3d-overlay>
+  <button type="button" data-insight="factory">Factory</button>
   <button type="button" data-insight="impact">Impact</button>
   <button type="button" data-insight="surface">Dependence</button>
   <button type="button" data-insight="predictions">Predictions</button>
@@ -119,7 +120,7 @@
 </div>
 <div class="wrap">
   <header>
-    <h1><span>DataRobot × DisplayXR</span> <small>Model insights in 3D · concept</small></h1>
+    <h1><span>DataRobot × DisplayXR</span> <small>Your data, your infrastructure, AI decisions you can see · concept</small></h1>
     <div id="status">Loading…</div>
   </header>
 
@@ -133,9 +134,10 @@
 
       <div class="toolbar">
         <span class="seg" role="group" aria-label="Insight">
-          <button id="t-impact" type="button" aria-pressed="true">Feature Impact <kbd>1</kbd></button>
-          <button id="t-surface" type="button" aria-pressed="false">Partial Dependence <kbd>2</kbd></button>
-          <button id="t-predictions" type="button" aria-pressed="false">Predicted vs Actual <kbd>3</kbd></button>
+          <button id="t-factory" type="button" aria-pressed="true">AI Factory <kbd>1</kbd></button>
+          <button id="t-impact" type="button" aria-pressed="false">Feature Impact <kbd>2</kbd></button>
+          <button id="t-surface" type="button" aria-pressed="false">Partial Dependence <kbd>3</kbd></button>
+          <button id="t-predictions" type="button" aria-pressed="false">Predicted vs Actual <kbd>4</kbd></button>
         </span>
         <span class="ctl" id="ctl-surface" hidden>
           <select id="pd-x" aria-label="Feature across"></select> ×

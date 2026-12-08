@@ -3,7 +3,13 @@
 A concept demo for a DataRobot collaboration. It shows machine-learning model insights in
 glasses-free 3D on Leia displays, using the DisplayXR inline-3D web SDK. A small gradient-boosted
 tree model **trains live in your browser** (about 1–2 s) on the public California Housing dataset.
-The page then shows three insights, each using depth to carry meaning:
+It opens on an **AI Factory** view: the pipeline as a stack in depth. Your data sits at the bottom,
+furthest behind the glass. Above it come your compute, the model and governance, and on top,
+nearest to you, the layer where a person sees the decision. Every number on it is live from this
+page's own run. The framing echoes the enterprise "AI factory" approach (your data, your
+infrastructure, governed and explainable) in generic words, without naming any vendor's product.
+
+The other three tabs are the insights, each using depth to carry meaning:
 
 | Insight | What depth shows |
 |---|---|
@@ -32,7 +38,7 @@ on a 3D display for depth; anywhere else it shows a 2D preview with mouse parall
 
 ## Controls
 
-- <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> switch insight
+- <kbd>1</kbd>–<kbd>4</kbd> switch view (AI Factory, Impact, Dependence, Predictions); tap a factory layer to open its view
 - Drag to turn the terrain or the scatter; wheel or pinch to zoom
 - Hover to read values
 - Click a point for its explanation
@@ -42,7 +48,7 @@ on a 3D display for depth; anywhere else it shows a 2D preview with mouse parall
 - The Depth slider scales all z
 
 URL parameters:
-- `?insight=impact|surface|predictions`
+- `?insight=factory|impact|surface|predictions`
 - `?x=MedInc&y=Latitude` for the partial-dependence pair, using feature keys from `js/data.js`
 - `?nosway`
 - `?fill` opens in full view
@@ -70,6 +76,7 @@ version.
 - `js/main.js`: renderer, inline-3D session, render loop, input, info panel and `window.datarobot`.
 - `js/data.js`: CSV loading and the feature definitions.
 - `js/model.js`: the GBM and the insight computations.
+- `js/scenes/factory.js`: the AI Factory opening stack.
 - `js/scenes/impact.js`, `surface.js`, `predictions.js`: the three insight scenes.
 - `js/scenes/common.js`: label sprites, the colour ramp and disposal.
 - `tools/serve.ps1`: local static server.
