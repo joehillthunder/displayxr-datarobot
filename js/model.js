@@ -24,6 +24,10 @@ export function rng(seed = 1) {
   };
 }
 
+// Yield to the event loop between chunks of work. A MessageChannel message is not clamped or
+// throttled the way setTimeout is in hidden or background pages.
+const yieldNow = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
+
 function shuffle(arr, rand) {
   for (let i = arr.length - 1; i > 0; i--) { const j = (rand() * (i + 1)) | 0; [arr[i], arr[j]] = [arr[j], arr[i]]; }
   return arr;
@@ -121,7 +125,7 @@ export class GBM {
         while (packed.feat[id] >= 0) id = binned[packed.feat[id]][i] <= binOf(this.edges[packed.feat[id]], packed.thr[id]) ? packed.left[id] : packed.right[id];
         pred[i] += packed.val[id];
       }
-      if (t % 10 === 9) { onProgress((t + 1) / this.nTrees); await new Promise((r) => setTimeout(r, 0)); }
+      if (t % 10 === 9) { onProgress((t + 1) / this.nTrees); await yieldNow(); }
     }
     return this;
   }
@@ -183,7 +187,7 @@ export async function trainAndExplain(data, { trainN = 10000, holdN = 3000, seed
   const base = Math.sqrt(se / hold.length);
   const r2 = 1 - se / ss;
   onProgress(0.85, 'Feature Impact');
-  await new Promise((r) => setTimeout(r, 0));
+  await yieldNow();
 
   // Permutation Feature Impact, 2 shuffles per feature.
   const raw = data.X.map((_, f) => {
@@ -194,7 +198,7 @@ export async function trainAndExplain(data, { trainN = 10000, holdN = 3000, seed
   const top = Math.max(...raw);
   const impact = raw.map((d, f) => ({ f, rmseIncrease: d, norm: top ? d / top : 0 })).sort((a, b) => b.norm - a.norm);
   onProgress(0.95, 'Partial dependence');
-  await new Promise((r) => setTimeout(r, 0));
+  await yieldNow();
 
   // Background sample for partial dependence, and per-feature 5th–95th percentile ranges.
   const bg = hold.slice(0, 120);
