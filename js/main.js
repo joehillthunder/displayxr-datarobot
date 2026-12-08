@@ -45,8 +45,10 @@ sun.position.set(0.3, 0.8, 1);
 scene.add(sun);
 const root = new THREE.Group();
 scene.add(root);
+const zoomG = new THREE.Group();   // wheel / pinch zoom
+root.add(zoomG);
 const stage = new THREE.Group();   // holds the current insight; tab switches scale it out and in
-root.add(stage);
+zoomG.add(stage);
 
 // A sparse field of faint dots far behind the screen, for depth.
 {
@@ -120,6 +122,7 @@ function getScene(name) {
 function showInsight(name) {
   st.insight = name;
   for (const n of ['impact', 'surface', 'predictions']) $('t-' + n).setAttribute('aria-pressed', String(n === name));
+  for (const b of document.querySelectorAll('#fill-bar [data-insight]')) b.setAttribute('aria-pressed', String(b.dataset.insight === name));
   $('ctl-surface').hidden = name !== 'surface';
   $('ctl-predictions').hidden = name !== 'predictions';
   if (!result) return;
@@ -236,6 +239,8 @@ function setFill(on) {
 }
 $('fill').onclick = () => setFill(!document.body.classList.contains('fill'));
 $('exit-fill').onclick = () => setFill(false);
+for (const b of document.querySelectorAll('#fill-bar [data-insight]')) b.onclick = () => showInsight(b.dataset.insight);
+if (params.has('fill')) setFill(true);
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('select, input')) return;
   if (e.key === '1') showInsight('impact');
@@ -246,38 +251,72 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'Escape') { if (document.body.classList.contains('fill')) setFill(false); else select(-1); }
 });
 
-// ---- pointer: drag to turn, hover to read, click to pick ------------------------------------------
+// ---- pointer: drag to turn, hover to read, click to pick, pinch / wheel to zoom ----------------------
+// Mouse: hover shows a read-out, click picks. Touch (Lume Pad): one finger drags, two fingers pinch,
+// and a tap does what hover does (the read-out stays until the next tap) and also picks.
 const pointers = new Map();
-let dragged = false, hoverNdc = null, downX = 0;
+let dragged = false, hoverNdc = null, downX = 0, downY = 0, pinch0 = 0, zoom0 = 1, touchMode = false;
+const st2 = { zoom: 1, zoomTarget: 1 };
+const ZOOM_MIN = 0.6, ZOOM_MAX = 1.8;
 const ndcOf = (e) => { const r = canvas.getBoundingClientRect(); return new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); };
+const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 canvas.addEventListener('pointerdown', (e) => {
+  touchMode = e.pointerType !== 'mouse';
   canvas.setPointerCapture(e.pointerId);
-  pointers.set(e.pointerId, { x: e.clientX });
-  dragged = false; downX = e.clientX;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1) { dragged = false; downX = e.clientX; downY = e.clientY; }
+  if (pointers.size === 2) { dragged = true; pinch0 = spread(); zoom0 = st2.zoomTarget; }
 });
 canvas.addEventListener('pointermove', (e) => {
-  hoverNdc = ndcOf(e);
+  if (e.pointerType === 'mouse') hoverNdc = ndcOf(e);
   const p = pointers.get(e.pointerId);
   if (!p) return;
-  if (Math.abs(e.clientX - downX) > 4) { dragged = true; canvas.classList.add('dragging'); }
-  if (dragged && current && 'userYaw' in current) current.userYaw += (e.clientX - p.x) * 0.006;
-  p.x = e.clientX;
+  const slop = e.pointerType === 'mouse' ? 4 : 10;
+  if (!dragged && Math.hypot(e.clientX - downX, e.clientY - downY) > slop) { dragged = true; canvas.classList.add('dragging'); }
+  if (pointers.size === 1 && dragged && current && 'userYaw' in current) current.userYaw += (e.clientX - p.x) * 0.006;
+  p.x = e.clientX; p.y = e.clientY;
+  if (pointers.size === 2 && pinch0 > 0) st2.zoomTarget = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom0 * spread() / pinch0));
 });
-canvas.addEventListener('pointerup', (e) => {
+function endPointer(e) {
   const had = pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinch0 = 0;
+  if (pointers.size) return;
   canvas.classList.remove('dragging');
   if (!had || dragged) return;
-  const hit = pick(ndcOf(e));
+  const ndc = ndcOf(e);
+  if (e.pointerType !== 'mouse') hoverNdc = ndc;   // a tap is a sticky hover
+  const hit = pick(ndc);
   if (currentName === 'predictions') select(hit && hit.instanceId != null ? hit.instanceId : -1);
-});
-canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); canvas.classList.remove('dragging'); });
-canvas.addEventListener('pointerleave', () => { hoverNdc = null; });
+}
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); pinch0 = 0; if (!pointers.size) canvas.classList.remove('dragging'); });
+canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hoverNdc = null; });
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  st2.zoomTarget = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, st2.zoomTarget * Math.exp(-e.deltaY * 0.0012)));
+}, { passive: false });
 
-// Gentle mouse parallax in 2D, so the depth reads a little on a flat screen.
+// 2D only: a little parallax so depth reads on a flat screen. The mouse drives it on a desktop; on
+// a tablet without DisplayXR (Lume Pad 1, any phone) tilting the device drives it.
 const parallax = { x: 0, y: 0, tx: 0, ty: 0 };
 addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
   parallax.tx = (e.clientX / innerWidth - 0.5) * 0.03;
   parallax.ty = (e.clientY / innerHeight - 0.5) * -0.018;
+});
+let tilt0 = null;
+addEventListener('deviceorientation', (e) => {
+  if (e.beta == null || e.gamma == null) return;
+  // Screen-relative tilt: swap axes in landscape.
+  const ang = (screen.orientation?.angle ?? window.orientation ?? 0) | 0;
+  let x = e.gamma, y = e.beta;
+  if (ang === 90) { x = e.beta; y = -e.gamma; } else if (ang === -90 || ang === 270) { x = -e.beta; y = e.gamma; } else if (ang === 180) { x = -e.gamma; y = -e.beta; }
+  if (!tilt0) tilt0 = { x, y };
+  // Re-centre slowly, so holding the tablet at a new angle settles back to straight on.
+  tilt0.x += (x - tilt0.x) * 0.01; tilt0.y += (y - tilt0.y) * 0.01;
+  const clampD = (v) => Math.max(-20, Math.min(20, v)) / 20;
+  parallax.tx = clampD(x - tilt0.x) * 0.02;
+  parallax.ty = clampD(y - tilt0.y) * 0.012;
 });
 
 function hoverText(hit) {
@@ -321,6 +360,8 @@ function tick(dt) {
     const e = 1 - Math.pow(1 - (switchT - 0.5) * 2, 3);
     stage.scale.setScalar(Math.max(0.001, e));
   }
+  st2.zoom += (st2.zoomTarget - st2.zoom) * (1 - Math.exp(-dt * 8));
+  zoomG.scale.set(st2.zoom, st2.zoom, Math.min(st2.zoom, 1.15));   // zooming in must not push content far out of the glass
   if (current) {
     // Sway clock only advances when sway is on.
     const d = st.sway ? dt : 0;

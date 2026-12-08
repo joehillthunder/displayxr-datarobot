@@ -37,6 +37,18 @@ panel-verified. Read that repo's CLAUDE.md for the reasoning behind each Display
 - Log `[datarobot] firstWoven woven=… confirmed=…` as a plain string, plus `frames=` every 5 s.
   displayxr-compat parses both.
 
+## Tablets
+
+- **Lume Pad 2** (and Nubia Pad 3D / Lume Phone) run DisplayXR's Android stack: the DXR Browser
+  with the same inline-3D API.
+  - Input must work by touch: one-finger drag, two-finger pinch (zooms `zoomG`; z is capped at
+    1.15× so zoom doesn't push content out of the glass), and tap as a sticky hover.
+  - The full-view tab bar is a partial overlay in the top-right corner.
+- **Lume Pad 1** has no DisplayXR support (the installer needs Android 12, minSdk 31). It gets
+  the 2D path with `deviceorientation` tilt parallax.
+- Not yet checked on a real tablet; this PC has no adb. Under `smoke.ps1 -Tablet -Cpu 4`,
+  training took 7–11 s, but that run also includes SwiftShader rendering on the CPU.
+
 ## Testing
 
 There's no Python or Node on the demo PC.

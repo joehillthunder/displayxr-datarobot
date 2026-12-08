@@ -17,10 +17,23 @@ on a 3D display for depth; anywhere else it shows a 2D preview with mouse parall
 > Concept demo by Leia / DisplayXR. Not a DataRobot product, and not affiliated with or endorsed
 > by DataRobot. It uses no DataRobot code, data, logo or API.
 
+## Devices
+
+- **Windows, with a Leia SR panel:** open the page in the DisplayXR Browser.
+- **Lume Pad 2, Nubia Pad 3D or Lume Phone:** install DisplayXR with the
+  [DisplayXR installer APK](https://github.com/DisplayXR/displayxr-installer), including the
+  DXR Browser and the display-services update, and reboot. Then open the page in the DXR Browser.
+  - Touch controls: drag to turn, pinch to zoom, tap a bar or point to read it.
+  - `?fill` opens straight into full view, with a small tab bar in the corner.
+- **Lume Pad 1:** the DisplayXR stack needs Android 12+ and doesn't support this tablet, so the
+  page runs as a 2D preview. Tilting the tablet moves the view a little (gyro parallax), so the
+  depth still reads.
+- **Any other browser:** 2D preview, with mouse parallax on desktop or tilt parallax on phones and tablets.
+
 ## Controls
 
 - <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> switch insight
-- Drag to turn the terrain or the scatter
+- Drag to turn the terrain or the scatter; wheel or pinch to zoom
 - Hover to read values
 - Click a point for its explanation
 - <kbd>S</kbd> toggles the slow sway
@@ -32,6 +45,7 @@ URL parameters:
 - `?insight=impact|surface|predictions`
 - `?x=MedInc&y=Latitude` for the partial-dependence pair, using feature keys from `js/data.js`
 - `?nosway`
+- `?fill` opens in full view
 - `?mono` forces 2D
 
 ## Model
@@ -59,4 +73,4 @@ version.
 - `js/scenes/impact.js`, `surface.js`, `predictions.js`: the three insight scenes.
 - `js/scenes/common.js`: label sprites, the colour ramp and disposal.
 - `tools/serve.ps1`: local static server.
-- `tools/smoke.ps1`: headless 2D check over CDP.
+- `tools/smoke.ps1`: headless 2D check over CDP. `-Tablet` emulates a Lume Pad 2 viewport (1280×800, DPR 2, touch); `-Cpu 4` throttles the CPU to roughly tablet speed.

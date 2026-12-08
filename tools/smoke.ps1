@@ -14,7 +14,9 @@ param(
   [int]$SettleSec = 6,
   [int]$Port = 9333,
   [string]$Chrome = 'C:\Program Files\Google\Chrome\Application\chrome.exe',
-  [switch]$Gpu # use the real GPU (ANGLE D3D11) instead of SwiftShader, for performance checks
+  [switch]$Gpu, # use the real GPU (ANGLE D3D11) instead of SwiftShader, for performance checks
+  [int]$Cpu = 1, # CPU throttling factor (4 is roughly a Snapdragon 870 tablet against this PC)
+  [switch]$Tablet # emulate a Lume Pad 2 viewport: 1280x800 CSS px, DPR 2, touch, mobile
 )
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -77,6 +79,12 @@ try {
   $ws.ConnectAsync([Uri]$t.webSocketDebuggerUrl, [Threading.CancellationToken]::None).GetAwaiter().GetResult()
   Send-Cdp 'Runtime.enable' | Out-Null
   Send-Cdp 'Page.enable' | Out-Null
+  if ($Cpu -gt 1) { Send-Cdp 'Emulation.setCPUThrottlingRate' @{ rate = $Cpu } | Out-Null }
+  if ($Tablet) {
+    Send-Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 1280; height = 800; deviceScaleFactor = 2; mobile = $true } | Out-Null
+    Send-Cdp 'Emulation.setTouchEmulationEnabled' @{ enabled = $true; maxTouchPoints = 5 } | Out-Null
+    Send-Cdp 'Emulation.setUserAgentOverride' @{ userAgent = 'Mozilla/5.0 (Linux; Android 13; LPD-20W) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36' } | Out-Null
+  }
 
   if ($Worlds.Count -eq 0) {
     $Worlds = @("impact", "surface", "predictions")
