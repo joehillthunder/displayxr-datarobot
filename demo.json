@@ -1,0 +1,8 @@
+{
+  "id": "datarobot",
+  "title": "Model Insights 3D (DataRobot × DisplayXR concept)",
+  "wing": "AI",
+  "blurb": "Machine-learning model insights (Feature Impact, Partial Dependence, Predicted vs Actual) in glasses-free 3D, with the model trained live in the browser.",
+  "status": "beta",
+  "sdk": { "three": "0.161.0", "@displayxr/inline3d": "1.45.1" }
+}

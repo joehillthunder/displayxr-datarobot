@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DataRobot × DisplayXR: Model Insights in 3D (concept)</title>
+<meta name="description" content="A concept demo: machine-learning model insights (Feature Impact, Partial Dependence, Predicted vs Actual) in glasses-free 3D on DisplayXR. The model trains live in your browser on a public dataset.">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #000000;
+    --panel: #0b111d;
+    --panel-2: #111a2b;
+    --line: #1f2c44;
+    --text: #e8eef9;
+    --muted: #8d9bb5;
+    --accent: #5fb4ff;
+    --accent-2: #8ef0d0;
+    --ok: #4ade80;
+    --warn: #fbbf24;
+    --up: #ffb27a;
+    --down: #7fb2ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 18px 16px 56px; }
+  header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .01em; }
+  h1 span { background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  h1 small { font-size: 15px; font-weight: 500; color: var(--muted); }
+  #status { font-size: 13px; color: var(--muted); }
+  #status[data-kind="ok"]::before { content: "● "; color: var(--ok); }
+  #status[data-kind="warn"]::before { content: "● "; color: var(--warn); }
+
+  .layout { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @media (min-width: 1100px) { .layout { grid-template-columns: minmax(0, 1fr) 380px; } }
+
+  /* The woven canvas stays visually bare: no border, radius, shadow, filter, opacity or background
+     on it or any ancestor; will-change from first paint. */
+  .stage-wrap { position: relative; }
+  #stage { display: block; width: 100%; aspect-ratio: 16 / 9; will-change: transform; touch-action: none; cursor: grab; }
+  #stage.hovering { cursor: pointer; }
+  #stage.dragging { cursor: grabbing; }
+  /* Cover until the first woven frame: on top, opaque, removed with a hard cut. */
+  #cover { position: absolute; inset: 0; background: var(--bg); display: grid; place-items: center; color: var(--muted); font-size: 14px; }
+  #cover .box { width: min(420px, 80%); text-align: center; }
+  #cover .bar { height: 6px; border-radius: 3px; background: #1a2539; margin-top: 10px; overflow: hidden; }
+  #cover .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  /* Small solid tints over the canvas, never backdrop-filter. */
+  .pill { position: absolute; padding: 4px 10px; border-radius: 999px; background: rgba(0, 0, 0, .66); color: #fff; font-size: 12.5px; font-variant-numeric: tabular-nums; pointer-events: none; }
+  #hover { left: 12px; bottom: 12px; max-width: calc(100% - 24px); }
+  .pill[hidden] { display: none; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: var(--panel-2); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  button, select { font: inherit; font-size: 14px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 11px; }
+  button { cursor: pointer; }
+  button:hover { border-color: #33496e; }
+  button[aria-pressed="true"] { background: #1b3557; color: #fff; }
+  .ctl { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .ctl[hidden] { display: none; }
+  label.slider { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  label.slider input { width: 120px; }
+  .stats { font-size: 13px; color: var(--muted); margin-top: 10px; font-variant-numeric: tabular-nums; }
+  .stats b { color: var(--text); font-weight: 600; }
+  kbd { font: 11.5px ui-monospace, Consolas, monospace; background: #172235; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+
+  /* ---- info panel ---- */
+  #info { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; }
+  #info h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); margin: 18px 0 8px; font-weight: 600; }
+  #info h2:first-child { margin-top: 0; }
+  #info p { margin: 0 0 8px; font-size: 14px; }
+  .muted { color: var(--muted); }
+  dl.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin: 0; }
+  dl.grid dt { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  dl.grid dd { margin: 0; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+  dl.grid .wide { grid-column: 1 / -1; }
+  .big { font-size: 22px; font-weight: 700; }
+  .ramp { height: 8px; border-radius: 4px; margin: 6px 0 2px; }
+  .ramp-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .why { display: grid; grid-template-columns: 120px 1fr 64px; gap: 4px 8px; align-items: center; font-size: 13px; margin-top: 6px; }
+  .why .track { position: relative; height: 10px; background: #141e31; border-radius: 3px; }
+  .why .track i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+  .why .track::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #33496e; }
+  .why .v { text-align: right; font-variant-numeric: tabular-nums; }
+  .x { float: right; padding: 3px 9px; font-size: 13px; }
+
+  footer { margin-top: 22px; font-size: 12.5px; color: var(--muted); }
+  footer p { margin: 4px 0; }
+
+  /* ---- full view ---- */
+  #exit-fill { display: none; position: fixed; top: 12px; right: 12px; z-index: 10; background: rgba(0, 0, 0, .66); }
+  body.fill { overflow: hidden; }
+  body.fill .wrap { max-width: none; padding: 0; }
+  body.fill header, body.fill .toolbar, body.fill .stats, body.fill footer, body.fill #info { display: none; }
+  body.fill .layout { display: block; }
+  body.fill #stage { width: 100vw; height: 100vh; aspect-ratio: auto; }
+  body.fill #exit-fill { display: block; }
+  @media (max-width: 600px) { label.slider input { width: 90px; } }
+</style>
+</head>
+<body>
+<button id="exit-fill" type="button" data-inline3d-overlay>Exit full view (Esc)</button>
+<div class="wrap">
+  <header>
+    <h1><span>DataRobot × DisplayXR</span> <small>Model insights in 3D · concept</small></h1>
+    <div id="status">Loading…</div>
+  </header>
+
+  <div class="layout">
+    <main>
+      <div class="stage-wrap">
+        <canvas id="stage" aria-label="3D chart of machine-learning model insights"></canvas>
+        <div id="hover" class="pill" hidden data-inline3d-overlay></div>
+        <div id="cover"><div class="box"><div id="cover-text">Loading the dataset…</div><div class="bar"><i id="cover-bar"></i></div></div></div>
+      </div>
+
+      <div class="toolbar">
+        <span class="seg" role="group" aria-label="Insight">
+          <button id="t-impact" type="button" aria-pressed="true">Feature Impact <kbd>1</kbd></button>
+          <button id="t-surface" type="button" aria-pressed="false">Partial Dependence <kbd>2</kbd></button>
+          <button id="t-predictions" type="button" aria-pressed="false">Predicted vs Actual <kbd>3</kbd></button>
+        </span>
+        <span class="ctl" id="ctl-surface" hidden>
+          <select id="pd-x" aria-label="Feature across"></select> ×
+          <select id="pd-y" aria-label="Feature into the screen"></select>
+        </span>
+        <span class="ctl" id="ctl-predictions" hidden>
+          Colour by <select id="color-by" aria-label="Colour points by"></select>
+        </span>
+      </div>
+      <div class="toolbar">
+        <label class="slider">Depth <input id="depth" type="range" min="0.3" max="1.6" step="0.05" value="1"></label>
+        <button id="sway" type="button" aria-pressed="true">Sway <kbd>S</kbd></button>
+        <button id="fill" type="button" aria-pressed="false" style="margin-left:auto">Full view <kbd>F</kbd></button>
+      </div>
+      <div class="stats" id="stats"></div>
+    </main>
+
+    <aside id="info" data-inline3d-overlay>
+      <h2>The model</h2>
+      <dl class="grid" id="model-stats"><div class="wide muted">Training…</div></dl>
+      <h2 id="insight-h">Insight</h2>
+      <div id="insight"></div>
+      <div id="selection"></div>
+    </aside>
+  </div>
+
+  <footer>
+    <p><b>Concept demo</b> by Leia / DisplayXR. Not a DataRobot product, and not affiliated with or endorsed by DataRobot. The insight names follow common AutoML usage.</p>
+    <p>The model is a small gradient-boosted tree ensemble that <b>trains live in your browser</b> on the public California Housing dataset (1990 US census, 20,640 block groups; <a href="https://github.com/ageron/handson-ml2/tree/master/datasets/housing">source</a>). Values are 1990 dollars, capped at $500k by the census.</p>
+    <p>Glasses-free 3D with <a href="https://www.npmjs.com/package/@displayxr/inline3d">DisplayXR inline-3D</a> and three.js.</p>
+  </footer>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/",
+    "@displayxr/inline3d": "https://cdn.jsdelivr.net/npm/@displayxr/inline3d@1.45.1/js/inline3d.js",
+    "@displayxr/inline3d/three": "https://cdn.jsdelivr.net/npm/@displayxr/inline3d@1.45.1/js/inline3d-three.js"
+  }
+}
+</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
